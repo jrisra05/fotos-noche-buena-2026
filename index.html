@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Noche Buena 2026 — Álbum Familiar</title>
+  <style>
+    :root {
+      --rojo: #7a0c10;
+      --rojo-oscuro: #4e0609;
+      --dorado: #e5c158;
+      --crema: #fff8e7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, var(--rojo) 0%, var(--rojo-oscuro) 100%);
+      color: var(--crema);
+      min-height: 100vh;
+      text-align: center;
+      padding: 24px 16px 60px;
+    }
+    header { margin-bottom: 24px; }
+    h1 {
+      font-size: 2rem;
+      color: var(--dorado);
+      text-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      margin-bottom: 6px;
+    }
+    p.sub { font-size: 1rem; opacity: 0.9; }
+
+    .card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(229, 193, 88, 0.35);
+      border-radius: 20px;
+      padding: 24px 18px;
+      max-width: 440px;
+      margin: 0 auto 28px;
+      backdrop-filter: blur(8px);
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 18px;
+      border-radius: 14px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-camara {
+      background: var(--dorado);
+      color: #4a0000;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 15px rgba(229, 193, 88, 0.35);
+    }
+    .btn-galeria {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--crema);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      font-size: 1rem;
+      padding: 14px;
+    }
+    input[type="file"] { display: none; }
+
+    #estado {
+      margin-top: 14px;
+      font-size: 0.95rem;
+      min-height: 22px;
+      color: var(--dorado);
+    }
+
+    .gallery-title {
+      font-size: 1.3rem;
+      color: var(--dorado);
+      margin-bottom: 14px;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    @media (min-width: 600px) {
+      .gallery { grid-template-columns: repeat(3, 1fr); }
+    }
+    .gallery img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 2px solid rgba(229, 193, 88, 0.3);
+      background: rgba(0,0,0,0.2);
+    }
+    .empty {
+      grid-column: 1 / -1;
+      opacity: 0.7;
+      font-size: 0.95rem;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎄 Noche Buena 2026</h1>
+    <p class="sub">Tira una foto y compártela con la familia</p>
+  </header>
+
+  <div class="card">
+    <!-- Abre la cámara directamente en iPhone y Android -->
+    <label class="btn btn-camara">
+      📸 Tirar Foto Ahora
+      <input id="camaraInput" type="file" accept="image/*" capture="environment" />
+    </label>
+
+    <!-- Permite subir varias fotos desde el carrete -->
+    <label class="btn btn-galeria">
+      🖼️ Subir de mi Galería
+      <input id="galeriaInput" type="file" accept="image/*" multiple />
+    </label>
+
+    <div id="estado"></div>
+  </div>
+
+  <h2 class="gallery-title">Fotos de la Fiesta</h2>
+  <div id="gallery" class="gallery">
+    <p class="empty">Cargando fotos...</p>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getStorage,
+      ref,
+      uploadBytes,
+      getDownloadURL,
+      listAll
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+    // 👇 REEMPLAZA ESTOS DATOS CON LOS DE TU PROYECTO EN FIREBASE
+    const firebaseConfig = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU_PROYECTO.firebaseapp.com",
+      projectId: "TU_PROYECTO",
+      storageBucket: "TU_PROYECTO.appspot.com",
+      messagingSenderId: "TU_SENDER_ID",
+      appId: "TU_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const storage = getStorage(app);
+    const folderRef = ref(storage, "nochebuena2026");
+
+    const estado = document.getElementById("estado");
+    const gallery = document.getElementById("gallery");
+    const camaraInput = document.getElementById("camaraInput");
+    const galeriaInput = document.getElementById("galeriaInput");
+
+    async function cargarFotos() {
+      try {
+        const res = await listAll(folderRef);
+        gallery.innerHTML = "";
+        if (res.items.length === 0) {
+          gallery.innerHTML = '<p class="empty">Aún no hay fotos. ¡Sé el primero!</p>';
+          return;
+        }
+        // Ordenar más recientes primero usando el timestamp del nombre
+        const itemsOrdenados = res.items.sort((a, b) => b.name.localeCompare(a.name));
+        for (const item of itemsOrdenados) {
+          const url = await getDownloadURL(item);
+          const img = document.createElement("img");
+          img.src = url;
+          img.loading = "lazy";
+          gallery.appendChild(img);
+        }
+      } catch (err) {
+        console.error(err);
+        gallery.innerHTML = '<p class="empty">Configura Firebase Storage para ver las fotos.</p>';
+      }
+    }
+
+    async function subirArchivos(files) {
+      if (!files || files.length === 0) return;
+      estado.textContent = `Subiendo ${files.length} foto(s)... ⏳`;
+      try {
+        for (const file of files) {
+          const nombre = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "")}`;
+          const fotoRef = ref(storage, `nochebuena2026/${nombre}`);
+          await uploadBytes(fotoRef, file);
+        }
+        estado.textContent = "✅ ¡Foto guardada en el álbum!";
+        await cargarFotos();
+      } catch (err) {
+        console.error(err);
+        estado.textContent = "❌ Error al subir. Verifica las reglas de Storage.";
+      }
+      camaraInput.value = "";
+      galeriaInput.value = "";
+    }
+
+    camaraInput.addEventListener("change", (e) => subirArchivos(e.target.files));
+    galeriaInput.addEventListener("change", (e) => subirArchivos(e.target.files));
+
+    cargarFotos();
+  </script>
+</body>
+</html>
